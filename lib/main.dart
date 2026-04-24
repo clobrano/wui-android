@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:window_manager/window_manager.dart';
 import 'app.dart';
 import 'data/binary_manager.dart';
 import 'data/settings_repository.dart';
@@ -16,6 +19,11 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   FlutterError.onError = (details) => FlutterError.presentError(details);
+
+  if (Platform.isLinux) {
+    await windowManager.ensureInitialized();
+    await windowManager.setPreventClose(true);
+  }
 
   Object? startupError;
   try {
@@ -43,22 +51,42 @@ class WuiApp extends ConsumerStatefulWidget {
   ConsumerState<WuiApp> createState() => _WuiAppState();
 }
 
-class _WuiAppState extends ConsumerState<WuiApp> with WidgetsBindingObserver {
+class _WuiAppState extends ConsumerState<WuiApp>
+    with WidgetsBindingObserver, WindowListener {
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (Platform.isLinux) windowManager.addListener(this);
   }
 
   @override
   void dispose() {
+    if (Platform.isLinux) windowManager.removeListener(this);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
+  // Linux: intercept window close, sync, then actually close.
+  @override
+  Future<void> onWindowClose() async {
+    final settings = ref.read(settingsProvider).asData?.value;
+    final needsSync = settings != null &&
+        settings.calendarEnabled &&
+        GoogleAuthService.instance.isSignedIn;
+
+    if (needsSync) {
+      await windowManager.setTitle('WUI — Syncing calendar…');
+    }
+
+    await _syncCalendarIfEnabled();
+    await windowManager.destroy();
+  }
+
+  // Android: sync when the app is sent to background.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) {
+    if (!Platform.isLinux && state == AppLifecycleState.paused) {
       _syncCalendarIfEnabled();
     }
   }
@@ -68,7 +96,10 @@ class _WuiAppState extends ConsumerState<WuiApp> with WidgetsBindingObserver {
     if (settings == null || !settings.calendarEnabled) return;
     if (!GoogleAuthService.instance.isSignedIn) return;
     try {
-      await ref.read(calendarSyncProvider.notifier).sync();
+      await ref
+          .read(calendarSyncProvider.notifier)
+          .sync()
+          .timeout(const Duration(seconds: 30));
     } catch (_) {
       // Best-effort: ignore errors during background sync.
     }
