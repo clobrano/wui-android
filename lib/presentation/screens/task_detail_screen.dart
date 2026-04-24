@@ -1,6 +1,8 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../domain/annotation.dart';
 import '../../domain/relative_date.dart';
 import '../../domain/task.dart';
@@ -526,7 +528,7 @@ class _AnnotationsCard extends StatelessWidget {
                       textAlign: TextAlign.end,
                     ),
                   ),
-                  title: Text(a.description),
+                  title: _LinkText(a.description),
                 ),
               ),
             ),
@@ -644,6 +646,35 @@ class _RecurrenceCard extends ConsumerWidget {
         const SizedBox(height: 8),
       ],
     );
+  }
+}
+
+// ── Link-aware text ───────────────────────────────────────────────────────────
+
+class _LinkText extends StatelessWidget {
+  final String text;
+  const _LinkText(this.text);
+
+  static final _urlRe = RegExp(r'https?://\S+', caseSensitive: false);
+
+  @override
+  Widget build(BuildContext context) {
+    final linkColor = Theme.of(context).colorScheme.primary;
+    final spans = <TextSpan>[];
+    int last = 0;
+    for (final m in _urlRe.allMatches(text)) {
+      if (m.start > last) spans.add(TextSpan(text: text.substring(last, m.start)));
+      final url = m.group(0)!;
+      spans.add(TextSpan(
+        text: url,
+        style: TextStyle(color: linkColor, decoration: TextDecoration.underline),
+        recognizer: TapGestureRecognizer()
+          ..onTap = () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+      ));
+      last = m.end;
+    }
+    if (last < text.length) spans.add(TextSpan(text: text.substring(last)));
+    return Text.rich(TextSpan(children: spans));
   }
 }
 
