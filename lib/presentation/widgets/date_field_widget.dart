@@ -13,6 +13,53 @@ class DateFieldWidget extends StatelessWidget {
     required this.onChanged,
   });
 
+  bool get _hasTime {
+    if (value == null) return false;
+    final local = value!.toLocal();
+    return local.hour != 0 || local.minute != 0;
+  }
+
+  String get _displayText {
+    if (value == null) return '';
+    return _hasTime
+        ? DateFormat('yyyy-MM-dd HH:mm').format(value!.toLocal())
+        : DateFormat('yyyy-MM-dd').format(value!.toLocal());
+  }
+
+  Future<void> _pick(BuildContext context) async {
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: value?.toLocal() ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (pickedDate == null) return;
+    if (!context.mounted) return;
+
+    // Pre-fill time picker with existing time if one was already set.
+    final initialTime = _hasTime
+        ? TimeOfDay.fromDateTime(value!.toLocal())
+        : const TimeOfDay(hour: 0, minute: 0);
+
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: initialTime,
+      helpText: 'Set time (cancel for date only)',
+    );
+    if (!context.mounted) return;
+
+    final d = pickedDate;
+    if (pickedTime != null) {
+      onChanged(DateTime(
+        d.year, d.month, d.day,
+        pickedTime.hour, pickedTime.minute,
+      ).toUtc());
+    } else {
+      // Cancelled time picker → date only (midnight local → UTC).
+      onChanged(DateTime(d.year, d.month, d.day).toUtc());
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -20,26 +67,19 @@ class DateFieldWidget extends StatelessWidget {
         Expanded(
           child: InkWell(
             borderRadius: BorderRadius.circular(4),
-            onTap: () async {
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: value?.toLocal() ?? DateTime.now(),
-                firstDate: DateTime(2000),
-                lastDate: DateTime(2100),
-              );
-              if (picked != null) onChanged(picked.toUtc());
-            },
+            onTap: () => _pick(context),
             child: InputDecorator(
               decoration: InputDecoration(
                 labelText: label,
-                suffixIcon: const Icon(Icons.calendar_today_outlined, size: 18),
+                suffixIcon: Icon(
+                  _hasTime ? Icons.access_time_outlined : Icons.calendar_today_outlined,
+                  size: 18,
+                ),
                 border: const OutlineInputBorder(),
                 isDense: true,
               ),
               child: Text(
-                value != null
-                    ? DateFormat('yyyy-MM-dd').format(value!.toLocal())
-                    : '',
+                _displayText,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ),

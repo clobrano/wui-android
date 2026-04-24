@@ -13,6 +13,16 @@ enum TaskFormMode { create, modify }
 
 enum _InputMode { raw, form }
 
+// Format a DateTime for Taskwarrior: date-only when time is midnight, otherwise
+// full ISO datetime (local time).
+String _fmtDate(DateTime dt) {
+  final local = dt.toLocal();
+  if (local.hour == 0 && local.minute == 0 && local.second == 0) {
+    return DateFormat('yyyy-MM-dd').format(local);
+  }
+  return DateFormat("yyyy-MM-dd'T'HH:mm:ss").format(local);
+}
+
 class TaskFormScreen extends ConsumerStatefulWidget {
   final TaskFormMode mode;
   final Task? task;
@@ -90,25 +100,15 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
     if (t.project != null) buf.write(' project:${t.project}');
     for (final tag in t.tags) buf.write(' +$tag');
     if (t.priority != null) buf.write(' priority:${t.priority}');
-    if (t.due != null) {
-      buf.write(' due:${DateFormat('yyyy-MM-dd').format(t.due!.toLocal())}');
-    }
-    if (t.scheduled != null) {
-      buf.write(
-          ' scheduled:${DateFormat('yyyy-MM-dd').format(t.scheduled!.toLocal())}');
-    }
-    if (t.wait != null) {
-      buf.write(' wait:${DateFormat('yyyy-MM-dd').format(t.wait!.toLocal())}');
-    }
+    if (t.due != null) buf.write(' due:${_fmtDate(t.due!)}');
+    if (t.scheduled != null) buf.write(' scheduled:${_fmtDate(t.scheduled!)}');
+    if (t.wait != null) buf.write(' wait:${_fmtDate(t.wait!)}');
     if (t.depends.isNotEmpty) {
       buf.write(' depends:${t.depends.join(',')}');
     }
     if (t.recur != null) buf.write(' recur:${t.recur}');
     if (t.rtype != null) buf.write(' rtype:${t.rtype}');
-    if (t.until != null) {
-      buf.write(
-          ' until:${DateFormat('yyyy-MM-dd').format(t.until!.toLocal())}');
-    }
+    if (t.until != null) buf.write(' until:${_fmtDate(t.until!)}');
     return buf.toString();
   }
 
@@ -120,25 +120,16 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
     if (proj.isNotEmpty) parts.add('project:$proj');
     for (final t in _tags) parts.add('+$t');
     if (_priority != null) parts.add('priority:$_priority');
-    if (_due != null) {
-      parts.add('due:${DateFormat('yyyy-MM-dd').format(_due!.toLocal())}');
-    }
-    if (_scheduled != null) {
-      parts.add(
-          'scheduled:${DateFormat('yyyy-MM-dd').format(_scheduled!.toLocal())}');
-    }
-    if (_wait != null) {
-      parts.add('wait:${DateFormat('yyyy-MM-dd').format(_wait!.toLocal())}');
-    }
+    if (_due != null) parts.add('due:${_fmtDate(_due!)}');
+    if (_scheduled != null) parts.add('scheduled:${_fmtDate(_scheduled!)}');
+    if (_wait != null) parts.add('wait:${_fmtDate(_wait!)}');
     if (_depends.isNotEmpty) {
       parts.add('depends:${_depends.join(',')}');
     }
     final recur = _recurCtrl.text.trim();
     if (recur.isNotEmpty) parts.add('recur:$recur');
     if (_rtype != null) parts.add('rtype:$_rtype');
-    if (_until != null) {
-      parts.add('until:${DateFormat('yyyy-MM-dd').format(_until!.toLocal())}');
-    }
+    if (_until != null) parts.add('until:${_fmtDate(_until!)}');
     return parts.join(' ');
   }
 
@@ -166,34 +157,22 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
     }
 
     // Due
-    final dueStr = _due != null
-        ? DateFormat('yyyy-MM-dd').format(_due!.toLocal())
-        : null;
-    final origDueStr = t.due != null
-        ? DateFormat('yyyy-MM-dd').format(t.due!.toLocal())
-        : null;
+    final dueStr = _due != null ? _fmtDate(_due!) : null;
+    final origDueStr = t.due != null ? _fmtDate(t.due!) : null;
     if (dueStr != origDueStr) {
       parts.add(dueStr == null ? 'due:' : 'due:$dueStr');
     }
 
     // Scheduled
-    final schedStr = _scheduled != null
-        ? DateFormat('yyyy-MM-dd').format(_scheduled!.toLocal())
-        : null;
-    final origSchedStr = t.scheduled != null
-        ? DateFormat('yyyy-MM-dd').format(t.scheduled!.toLocal())
-        : null;
+    final schedStr = _scheduled != null ? _fmtDate(_scheduled!) : null;
+    final origSchedStr = t.scheduled != null ? _fmtDate(t.scheduled!) : null;
     if (schedStr != origSchedStr) {
       parts.add(schedStr == null ? 'scheduled:' : 'scheduled:$schedStr');
     }
 
     // Wait
-    final waitStr = _wait != null
-        ? DateFormat('yyyy-MM-dd').format(_wait!.toLocal())
-        : null;
-    final origWaitStr = t.wait != null
-        ? DateFormat('yyyy-MM-dd').format(t.wait!.toLocal())
-        : null;
+    final waitStr = _wait != null ? _fmtDate(_wait!) : null;
+    final origWaitStr = t.wait != null ? _fmtDate(t.wait!) : null;
     if (waitStr != origWaitStr) {
       parts.add(waitStr == null ? 'wait:' : 'wait:$waitStr');
     }
@@ -218,12 +197,8 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
     }
 
     // Until
-    final untilStr = _until != null
-        ? DateFormat('yyyy-MM-dd').format(_until!.toLocal())
-        : null;
-    final origUntilStr = t.until != null
-        ? DateFormat('yyyy-MM-dd').format(t.until!.toLocal())
-        : null;
+    final untilStr = _until != null ? _fmtDate(_until!) : null;
+    final origUntilStr = t.until != null ? _fmtDate(t.until!) : null;
     if (untilStr != origUntilStr) {
       parts.add(untilStr == null ? 'until:' : 'until:$untilStr');
     }

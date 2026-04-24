@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import '../../providers/autocomplete_provider.dart';
 import '../../theme.dart';
 
@@ -19,7 +20,8 @@ class RawInputField extends ConsumerStatefulWidget {
 
 class _RawInputFieldState extends ConsumerState<RawInputField> {
   List<String> _suggestions = [];
-  int _prefixEnd = -1; // text offset where the partial token starts (after prefix)
+  int _prefixEnd = -1;
+  bool _isDateField = false;
 
   @override
   void initState() {
@@ -50,18 +52,21 @@ class _RawInputFieldState extends ConsumerState<RawInputField> {
     ).firstMatch(seg);
 
     if (projectM != null) {
+      _isDateField = false;
       _suggest(
         cursor: cursor,
         partial: projectM.group(1)!,
         candidates: ref.read(projectsProvider).asData?.value ?? [],
       );
     } else if (tagM != null) {
+      _isDateField = false;
       _suggest(
         cursor: cursor,
         partial: tagM.group(1)!,
         candidates: ref.read(tagsProvider).asData?.value ?? [],
       );
     } else if (priorityM != null) {
+      _isDateField = false;
       _suggest(
         cursor: cursor,
         partial: priorityM.group(1)!,
@@ -69,6 +74,7 @@ class _RawInputFieldState extends ConsumerState<RawInputField> {
         caseSensitive: false,
       );
     } else if (dateM != null) {
+      _isDateField = true;
       const dates = [
         'today', 'tomorrow', 'yesterday',
         'monday', 'tuesday', 'wednesday', 'thursday', 'friday',
@@ -80,6 +86,7 @@ class _RawInputFieldState extends ConsumerState<RawInputField> {
         candidates: dates,
       );
     } else {
+      _isDateField = false;
       _clear();
     }
   }
@@ -102,10 +109,11 @@ class _RawInputFieldState extends ConsumerState<RawInputField> {
   }
 
   void _clear() {
-    if (_suggestions.isNotEmpty || _prefixEnd >= 0) {
+    if (_suggestions.isNotEmpty || _prefixEnd >= 0 || _isDateField) {
       setState(() {
         _suggestions = [];
         _prefixEnd = -1;
+        _isDateField = false;
       });
     }
   }
@@ -117,7 +125,7 @@ class _RawInputFieldState extends ConsumerState<RawInputField> {
     if (cursor < 0 || cursor > text.length) return;
 
     final newText =
-        text.substring(0, _prefixEnd) + suggestion + ' ' + text.substring(cursor);
+        '${text.substring(0, _prefixEnd)}$suggestion ${text.substring(cursor)}';
     widget.controller.value = TextEditingValue(
       text: newText,
       selection: TextSelection.collapsed(
@@ -126,8 +134,37 @@ class _RawInputFieldState extends ConsumerState<RawInputField> {
     );
   }
 
+  Future<void> _pickDate() async {
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (pickedDate == null || !mounted) return;
+
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 0, minute: 0),
+      helpText: 'Set time (cancel for date only)',
+    );
+    if (!mounted) return;
+
+    final d = pickedDate;
+    final String dateStr;
+    if (pickedTime != null) {
+      dateStr = DateFormat("yyyy-MM-dd'T'HH:mm:ss").format(
+        DateTime(d.year, d.month, d.day, pickedTime.hour, pickedTime.minute),
+      );
+    } else {
+      dateStr = DateFormat('yyyy-MM-dd').format(d);
+    }
+    _insert(dateStr);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final showBar = _suggestions.isNotEmpty || _isDateField;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -147,7 +184,7 @@ class _RawInputFieldState extends ConsumerState<RawInputField> {
             ),
           ),
         ),
-        if (_suggestions.isNotEmpty)
+        if (showBar)
           Container(
             height: 44,
             decoration: BoxDecoration(
@@ -158,16 +195,26 @@ class _RawInputFieldState extends ConsumerState<RawInputField> {
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              children: _suggestions
-                  .map((s) => Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ActionChip(
-                          label: Text(s, style: const TextStyle(fontSize: 12)),
-                          onPressed: () => _insert(s),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ))
-                  .toList(),
+              children: [
+                if (_isDateField)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ActionChip(
+                      avatar: const Icon(Icons.calendar_today_outlined, size: 14),
+                      label: const Text('Pick…', style: TextStyle(fontSize: 12)),
+                      onPressed: _pickDate,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ..._suggestions.map((s) => Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ActionChip(
+                        label: Text(s, style: const TextStyle(fontSize: 12)),
+                        onPressed: () => _insert(s),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    )),
+              ],
             ),
           ),
       ],
