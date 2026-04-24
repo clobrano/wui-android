@@ -5,6 +5,7 @@ import 'data/binary_manager.dart';
 import 'data/settings_repository.dart';
 import 'domain/task.dart';
 import 'presentation/screens/setup_screen.dart';
+import 'providers/calendar_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/task_providers.dart';
 import 'services/google_auth_service.dart';
@@ -34,12 +35,47 @@ void main() async {
   runApp(ProviderScope(child: WuiApp(startupError: startupError)));
 }
 
-class WuiApp extends ConsumerWidget {
+class WuiApp extends ConsumerStatefulWidget {
   final Object? startupError;
   const WuiApp({super.key, this.startupError});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WuiApp> createState() => _WuiAppState();
+}
+
+class _WuiAppState extends ConsumerState<WuiApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      _syncCalendarIfEnabled();
+    }
+  }
+
+  Future<void> _syncCalendarIfEnabled() async {
+    final settings = ref.read(settingsProvider).asData?.value;
+    if (settings == null || !settings.calendarEnabled) return;
+    if (!GoogleAuthService.instance.isSignedIn) return;
+    try {
+      await ref.read(calendarSyncProvider.notifier).sync();
+    } catch (_) {
+      // Best-effort: ignore errors during background sync.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final themePref =
         ref.watch(settingsProvider).asData?.value.themeMode ?? 'system';
     final themeMode = switch (themePref) {
@@ -56,13 +92,13 @@ class WuiApp extends ConsumerWidget {
       ),
     );
 
-    if (startupError != null) {
+    if (widget.startupError != null) {
       return MaterialApp(
         title: 'WUI',
         theme: lightTheme(),
         darkTheme: darkTheme(),
         themeMode: themeMode,
-        home: SetupScreen(error: startupError!),
+        home: SetupScreen(error: widget.startupError!),
       );
     }
 
