@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/binary_manager.dart';
 import '../../domain/app_settings.dart';
 import '../../domain/tab_definition.dart';
+import '../../providers/calendar_provider.dart';
 import '../../providers/settings_provider.dart';
 
 // Available columns the user can pick from.
@@ -48,9 +49,13 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
   late final TextEditingController _homeDirCtrl;
   late final TextEditingController _taskdServerCtrl;
   late final TextEditingController _taskdCredCtrl;
+  late final TextEditingController _credentialsPathCtrl;
+  late final TextEditingController _calendarNameCtrl;
+  late final TextEditingController _calendarTaskFilterCtrl;
 
   String? _testResult;
   bool _testing = false;
+  bool _calendarWorking = false;
 
   @override
   void initState() {
@@ -62,6 +67,10 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
     _homeDirCtrl = TextEditingController(text: s.homeDir);
     _taskdServerCtrl = TextEditingController(text: s.taskdServer);
     _taskdCredCtrl = TextEditingController(text: s.taskdCredentials);
+    _credentialsPathCtrl = TextEditingController(text: s.credentialsPath);
+    _calendarNameCtrl = TextEditingController(text: s.calendarName);
+    _calendarTaskFilterCtrl =
+        TextEditingController(text: s.calendarTaskFilter);
   }
 
   @override
@@ -72,6 +81,9 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
     _homeDirCtrl.dispose();
     _taskdServerCtrl.dispose();
     _taskdCredCtrl.dispose();
+    _credentialsPathCtrl.dispose();
+    _calendarNameCtrl.dispose();
+    _calendarTaskFilterCtrl.dispose();
     super.dispose();
   }
 
@@ -241,6 +253,17 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
             onSaved: (v) => _save((s) => s.copyWith(taskdCredentials: v)),
           ),
           const Divider(),
+          _SectionHeader('Google Calendar'),
+          _CalendarSection(
+            settings: settings,
+            credentialsPathCtrl: _credentialsPathCtrl,
+            calendarNameCtrl: _calendarNameCtrl,
+            calendarTaskFilterCtrl: _calendarTaskFilterCtrl,
+            working: _calendarWorking,
+            onSave: _save,
+            onWorkingChanged: (v) => setState(() => _calendarWorking = v),
+          ),
+          const Divider(),
           _SectionHeader('Custom tabs'),
           _TabsEditor(settings: settings, onSave: _save),
           const Divider(),
@@ -384,6 +407,135 @@ class _ColumnsDialogState extends State<_ColumnsDialog> {
               : () => Navigator.pop(context, _selected),
           child: const Text('Apply'),
         ),
+      ],
+    );
+  }
+}
+
+// ── Google Calendar section ───────────────────────────────────────────────────
+
+class _CalendarSection extends ConsumerWidget {
+  final AppSettings settings;
+  final TextEditingController credentialsPathCtrl;
+  final TextEditingController calendarNameCtrl;
+  final TextEditingController calendarTaskFilterCtrl;
+  final bool working;
+  final void Function(AppSettings Function(AppSettings)) onSave;
+  final ValueChanged<bool> onWorkingChanged;
+
+  const _CalendarSection({
+    required this.settings,
+    required this.credentialsPathCtrl,
+    required this.calendarNameCtrl,
+    required this.calendarTaskFilterCtrl,
+    required this.working,
+    required this.onSave,
+    required this.onWorkingChanged,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isSignedIn = ref.watch(calendarAuthProvider);
+
+    Future<void> handleSignIn() async {
+      onWorkingChanged(true);
+      try {
+        await ref.read(calendarSyncProvider.notifier).signIn();
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Signed in to Google')),
+          );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Sign-in failed: $e'),
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+          );
+        }
+      } finally {
+        onWorkingChanged(false);
+      }
+    }
+
+    Future<void> handleSignOut() async {
+      await ref.read(calendarSyncProvider.notifier).signOut();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Signed out from Google')),
+        );
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchListTile(
+          title: const Text('Enable Google Calendar sync'),
+          value: settings.calendarEnabled,
+          onChanged: (v) =>
+              onSave((s) => s.copyWith(calendarEnabled: v)),
+        ),
+        if (settings.calendarEnabled) ...[
+          if (Platform.isLinux)
+            _PathTile(
+              label: 'credentials.json path',
+              hint: 'Path to your OAuth desktop credentials file',
+              controller: credentialsPathCtrl,
+              onSaved: (v) => onSave((s) => s.copyWith(credentialsPath: v)),
+            ),
+          _PathTile(
+            label: 'Calendar name',
+            hint: 'Leave empty to use primary calendar',
+            controller: calendarNameCtrl,
+            onSaved: (v) => onSave((s) => s.copyWith(calendarName: v)),
+          ),
+          _PathTile(
+            label: 'Task filter',
+            hint: 'Taskwarrior filter for tasks to sync',
+            controller: calendarTaskFilterCtrl,
+            onSaved: (v) =>
+                onSave((s) => s.copyWith(calendarTaskFilter: v)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Row(
+              children: [
+                if (working)
+                  const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else if (isSignedIn)
+                  OutlinedButton.icon(
+                    onPressed: handleSignOut,
+                    icon: const Icon(Icons.logout, size: 18),
+                    label: const Text('Sign out'),
+                  )
+                else
+                  FilledButton.tonal(
+                    onPressed: () => handleSignIn(),
+                    child: const Text('Sign in with Google'),
+                  ),
+                if (isSignedIn) ...[
+                  const SizedBox(width: 8),
+                  const Icon(Icons.check_circle_outline,
+                      size: 16, color: Colors.green),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Signed in',
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 13),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }

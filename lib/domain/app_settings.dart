@@ -16,6 +16,12 @@ class AppSettings {
   /// One of 'system', 'light', 'dark'
   final String themeMode;
 
+  // Google Calendar integration
+  final bool calendarEnabled;
+  final String credentialsPath;
+  final String calendarName;
+  final String calendarTaskFilter;
+
   const AppSettings({
     required this.binaryPath,
     required this.dataDir,
@@ -27,6 +33,10 @@ class AppSettings {
     this.taskdServer = '',
     this.taskdCredentials = '',
     this.themeMode = 'system',
+    this.calendarEnabled = false,
+    this.credentialsPath = '',
+    this.calendarName = '',
+    this.calendarTaskFilter = 'status:pending',
   });
 
   AppSettings copyWith({
@@ -40,6 +50,10 @@ class AppSettings {
     String? taskdServer,
     String? taskdCredentials,
     String? themeMode,
+    bool? calendarEnabled,
+    String? credentialsPath,
+    String? calendarName,
+    String? calendarTaskFilter,
   }) =>
       AppSettings(
         binaryPath: binaryPath ?? this.binaryPath,
@@ -52,6 +66,10 @@ class AppSettings {
         taskdServer: taskdServer ?? this.taskdServer,
         taskdCredentials: taskdCredentials ?? this.taskdCredentials,
         themeMode: themeMode ?? this.themeMode,
+        calendarEnabled: calendarEnabled ?? this.calendarEnabled,
+        credentialsPath: credentialsPath ?? this.credentialsPath,
+        calendarName: calendarName ?? this.calendarName,
+        calendarTaskFilter: calendarTaskFilter ?? this.calendarTaskFilter,
       );
 
   Map<String, dynamic> toJson() => {
@@ -65,6 +83,10 @@ class AppSettings {
         'taskdServer': taskdServer,
         'taskdCredentials': taskdCredentials,
         'themeMode': themeMode,
+        'calendarEnabled': calendarEnabled,
+        'credentialsPath': credentialsPath,
+        'calendarName': calendarName,
+        'calendarTaskFilter': calendarTaskFilter,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -81,6 +103,10 @@ class AppSettings {
         taskdServer: json['taskdServer'] as String? ?? '',
         taskdCredentials: json['taskdCredentials'] as String? ?? '',
         themeMode: json['themeMode'] as String? ?? 'system',
+        calendarEnabled: json['calendarEnabled'] as bool? ?? false,
+        credentialsPath: json['credentialsPath'] as String? ?? '',
+        calendarName: json['calendarName'] as String? ?? '',
+        calendarTaskFilter: json['calendarTaskFilter'] as String? ?? 'status:pending',
       );
 
   String toJsonString() => jsonEncode(toJson());

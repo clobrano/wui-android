@@ -12,9 +12,13 @@ class NotificationService {
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _initialized = false;
 
-  static const _channelId = 'wui_due';
-  static const _channelName = 'Due tasks';
-  static const _channelDesc = 'Reminders for tasks with an upcoming due date';
+  static const _dueChannelId = 'wui_due';
+  static const _dueChannelName = 'Due tasks';
+  static const _dueChannelDesc = 'Reminders for tasks with an upcoming due date';
+
+  static const _scheduledChannelId = 'wui_scheduled';
+  static const _scheduledChannelName = 'Scheduled tasks';
+  static const _scheduledChannelDesc = 'Reminders when a task is scheduled to start';
 
   Future<void> init() async {
     if (_initialized) return;
@@ -51,48 +55,76 @@ class NotificationService {
 
     final now = tz.TZDateTime.now(tz.local);
 
-    const details = NotificationDetails(
+    const dueDetails = NotificationDetails(
       android: AndroidNotificationDetails(
-        _channelId,
-        _channelName,
-        channelDescription: _channelDesc,
+        _dueChannelId,
+        _dueChannelName,
+        channelDescription: _dueChannelDesc,
         importance: Importance.high,
         priority: Priority.high,
       ),
     );
 
+    const scheduledDetails = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _scheduledChannelId,
+        _scheduledChannelName,
+        channelDescription: _scheduledChannelDesc,
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+      ),
+    );
+
     for (final task in tasks) {
       if (task.status != 'pending') continue;
-      if (task.due == null) continue;
 
-      final due = task.due!.toLocal();
-      // Fire at 9:00 AM on the due date.
-      final notifTime = tz.TZDateTime(
-          tz.local, due.year, due.month, due.day, 9, 0);
+      final baseId = task.uuid.hashCode.abs() & 0x3FFFFFFF;
 
-      if (notifTime.isBefore(now)) continue; // already past
+      if (task.due != null) {
+        final due = task.due!.toLocal();
+        final notifTime =
+            tz.TZDateTime(tz.local, due.year, due.month, due.day, 9, 0);
+        if (notifTime.isAfter(now)) {
+          await _plugin.zonedSchedule(
+            baseId,
+            'Due: ${_dateLabel(due)}',
+            task.description,
+            notifTime,
+            dueDetails,
+            androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+            uiLocalNotificationDateInterpretation:
+                UILocalNotificationDateInterpretation.absoluteTime,
+          );
+        }
+      }
 
-      final id = task.uuid.hashCode.abs() % 0x7FFFFFFF;
-      await _plugin.zonedSchedule(
-        id,
-        'Due: ${_dueLabel(due)}',
-        task.description,
-        notifTime,
-        details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-      );
+      if (task.scheduled != null) {
+        final sched = task.scheduled!.toLocal();
+        final notifTime =
+            tz.TZDateTime(tz.local, sched.year, sched.month, sched.day, 9, 0);
+        if (notifTime.isAfter(now)) {
+          await _plugin.zonedSchedule(
+            baseId | 0x40000000, // high bit distinguishes from due-date ID
+            'Scheduled: ${_dateLabel(sched)}',
+            task.description,
+            notifTime,
+            scheduledDetails,
+            androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+            uiLocalNotificationDateInterpretation:
+                UILocalNotificationDateInterpretation.absoluteTime,
+          );
+        }
+      }
     }
   }
 
-  String _dueLabel(DateTime due) {
+  String _dateLabel(DateTime date) {
     final today = DateTime.now();
-    final dDay = DateTime(due.year, due.month, due.day);
+    final dDay = DateTime(date.year, date.month, date.day);
     final tDay = DateTime(today.year, today.month, today.day);
     final diff = dDay.difference(tDay).inDays;
     if (diff == 0) return 'today';
     if (diff == 1) return 'tomorrow';
-    return '${due.day}/${due.month}/${due.year}';
+    return '${date.day}/${date.month}/${date.year}';
   }
 }

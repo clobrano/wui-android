@@ -7,6 +7,7 @@ import 'domain/task.dart';
 import 'presentation/screens/setup_screen.dart';
 import 'providers/settings_provider.dart';
 import 'providers/task_providers.dart';
+import 'services/google_auth_service.dart';
 import 'services/notification_service.dart';
 import 'theme.dart';
 
@@ -24,6 +25,11 @@ void main() async {
   }
 
   await NotificationService.instance.init();
+  try {
+    await GoogleAuthService.instance.loadStoredState();
+  } catch (_) {
+    // Non-fatal: app works without calendar auth.
+  }
 
   runApp(ProviderScope(child: WuiApp(startupError: startupError)));
 }

@@ -7,6 +7,7 @@ import '../../domain/app_settings.dart';
 import '../../domain/tab_definition.dart';
 import '../../domain/task.dart';
 import '../../domain/task_sort.dart';
+import '../../providers/calendar_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/task_providers.dart';
 import '../widgets/filter_sheet.dart';
@@ -123,6 +124,29 @@ class _TaskListScaffoldState extends ConsumerState<_TaskListScaffold> {
     }
   }
 
+  Future<void> _syncCalendar() async {
+    try {
+      await ref.read(calendarSyncProvider.notifier).sync();
+      final result = ref.read(calendarSyncProvider).asData?.value;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(result != null ? 'Calendar synced. $result' : 'Calendar sync complete.'),
+          duration: const Duration(seconds: 5),
+        ));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text('Calendar sync failed: $e'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+          duration: const Duration(seconds: 8),
+        ));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final tabs = _tabs;
@@ -204,25 +228,43 @@ class _TaskListScaffoldState extends ConsumerState<_TaskListScaffold> {
                     ),
                   PopupMenuButton<String>(
                     icon: const Icon(Icons.more_vert),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: 'export',
-                        child: ListTile(
-                          leading: Icon(Icons.download_outlined),
-                          title: Text('Export tasks'),
-                          contentPadding: EdgeInsets.zero,
+                    itemBuilder: (_) {
+                      final calEnabled = ref
+                          .read(settingsProvider)
+                          .asData
+                          ?.value
+                          .calendarEnabled ??
+                          false;
+                      return [
+                        if (calEnabled)
+                          const PopupMenuItem(
+                            value: 'calendar_sync',
+                            child: ListTile(
+                              leading: Icon(Icons.calendar_today_outlined),
+                              title: Text('Sync calendar'),
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                          ),
+                        const PopupMenuItem(
+                          value: 'export',
+                          child: ListTile(
+                            leading: Icon(Icons.download_outlined),
+                            title: Text('Export tasks'),
+                            contentPadding: EdgeInsets.zero,
+                          ),
                         ),
-                      ),
-                      PopupMenuItem(
-                        value: 'settings',
-                        child: ListTile(
-                          leading: Icon(Icons.settings_outlined),
-                          title: Text('Settings'),
-                          contentPadding: EdgeInsets.zero,
+                        const PopupMenuItem(
+                          value: 'settings',
+                          child: ListTile(
+                            leading: Icon(Icons.settings_outlined),
+                            title: Text('Settings'),
+                            contentPadding: EdgeInsets.zero,
+                          ),
                         ),
-                      ),
-                    ],
+                      ];
+                    },
                     onSelected: (v) {
+                      if (v == 'calendar_sync') _syncCalendar();
                       if (v == 'export') _exportTasks();
                       if (v == 'settings') context.pushNamed('settings');
                     },
