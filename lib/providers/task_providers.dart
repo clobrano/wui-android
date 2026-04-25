@@ -98,6 +98,12 @@ class TaskMutations {
     _refresh(baseFilter);
   }
 
+  Future<void> addAnnotated(
+      String args, String annotation, String baseFilter) async {
+    await _repo.addTaskAnnotated(args, annotation);
+    _refresh(baseFilter);
+  }
+
   Future<void> modify(String uuid, String args, String baseFilter) async {
     await _repo.modifyTask(uuid, args);
     _refresh(baseFilter);

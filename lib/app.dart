@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'domain/shared_task_data.dart';
 import 'domain/task.dart';
 import 'presentation/screens/task_detail_screen.dart';
 import 'presentation/screens/task_form_screen.dart';
@@ -22,8 +23,10 @@ final router = GoRouter(
     GoRoute(
       path: '/form/create',
       name: 'taskCreate',
-      builder: (context, state) =>
-          const TaskFormScreen(mode: TaskFormMode.create),
+      builder: (context, state) => TaskFormScreen(
+        mode: TaskFormMode.create,
+        sharedData: state.extra as SharedTaskData?,
+      ),
     ),
     GoRoute(
       path: '/form/edit/:uuid',

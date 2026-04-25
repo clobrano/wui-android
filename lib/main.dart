@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
 import 'app.dart';
@@ -10,6 +11,7 @@ import 'domain/task.dart';
 import 'presentation/screens/setup_screen.dart';
 import 'providers/calendar_provider.dart';
 import 'providers/settings_provider.dart';
+import 'providers/sharing_provider.dart';
 import 'providers/task_providers.dart';
 import 'services/google_auth_service.dart';
 import 'services/notification_service.dart';
@@ -58,6 +60,8 @@ class _WuiAppState extends ConsumerState<WuiApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     if (Platform.isLinux) windowManager.addListener(this);
+    // Pick up any URL shared before the Flutter engine was fully ready.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkSharedUrl());
   }
 
   @override
@@ -83,11 +87,29 @@ class _WuiAppState extends ConsumerState<WuiApp>
     await windowManager.destroy();
   }
 
-  // Android: sync when the app is sent to background.
+  // Android: sync when the app is sent to background; also pick up any
+  // URL that was shared while the app was already running.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (Platform.isAndroid && state == AppLifecycleState.resumed) {
+      _checkSharedUrl();
+    }
     if (!Platform.isLinux && state == AppLifecycleState.paused) {
       _syncCalendarIfEnabled();
+    }
+  }
+
+  static const _sharingChannel = MethodChannel('wui/sharing');
+
+  Future<void> _checkSharedUrl() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final url = await _sharingChannel.invokeMethod<String>('getSharedUrl');
+      if (url != null && url.isNotEmpty) {
+        ref.read(sharedUrlProvider.notifier).set(url);
+      }
+    } catch (_) {
+      // Non-fatal.
     }
   }
 

@@ -91,6 +91,21 @@ class TaskwarriorRepository implements TaskRepository {
   Future<void> addTask(String args) => _run(['add', ..._split(args)]);
 
   @override
+  Future<void> addTaskAnnotated(String args, String annotation) async {
+    final result = await _runner.run(
+      ['add', ..._split(args)],
+      dataDir: dataDir,
+      taskrcPath: taskrcPath,
+      homeDir: homeDir,
+    );
+    final output = result.stdout as String;
+    final match = RegExp(r'Created task (\d+)').firstMatch(output);
+    if (match != null) {
+      await _run([match.group(1)!, 'annotate', 'rc.confirmation=off', annotation]);
+    }
+  }
+
+  @override
   Future<void> modifyTask(String uuid, String args) =>
       _run([uuid, 'modify', ..._split(args)]);
 

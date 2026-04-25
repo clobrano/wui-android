@@ -30,6 +30,7 @@ class _FakeSettingsNotifier extends SettingsNotifier {
 class _StubTaskRepository implements TaskRepository {
   @override Future<List<Task>> getTasks([String filter = '']) async => [];
   @override Future<void> addTask(String args) async {}
+  @override Future<void> addTaskAnnotated(String args, String annotation) async {}
   @override Future<void> modifyTask(String uuid, String args) async {}
   @override Future<void> doneTask(String uuid) async {}
   @override Future<void> deleteTask(String uuid) async {}

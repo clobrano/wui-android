@@ -4,12 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../domain/app_settings.dart';
+import '../../domain/shared_task_data.dart';
 import '../../domain/tab_definition.dart';
 import '../../domain/task.dart';
 import '../../domain/task_sort.dart';
 import '../../providers/calendar_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/sharing_provider.dart';
 import '../../providers/task_providers.dart';
+import '../../services/url_preview_service.dart';
 import '../widgets/filter_sheet.dart';
 import '../widgets/grouped_task_list_view.dart';
 import '../widgets/task_row_widget.dart';
@@ -123,6 +126,34 @@ class _TaskListScaffoldState extends ConsumerState<_TaskListScaffold> {
     }
   }
 
+  // Called from ref.listen when a URL is shared into the app.
+  Future<void> _processSharedUrl(String url) async {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(const SnackBar(
+      content: Row(children: [
+        SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(strokeWidth: 2)),
+        SizedBox(width: 12),
+        Text('Fetching link preview…'),
+      ]),
+      duration: Duration(seconds: 30),
+    ));
+
+    final preview = await UrlPreviewService.fetch(url);
+    messenger.hideCurrentSnackBar();
+    if (!mounted) return;
+
+    context.pushNamed('taskCreate',
+        extra: SharedTaskData(
+          description: preview?.title,
+          project: preview?.project,
+          annotation: 'LINK: $url',
+        ));
+  }
+
   Future<void> _syncCalendar() async {
     try {
       await ref.read(calendarSyncProvider.notifier).sync();
@@ -148,6 +179,13 @@ class _TaskListScaffoldState extends ConsumerState<_TaskListScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    // Handle URL shared via Android share sheet.
+    ref.listen<String?>(sharedUrlProvider, (prev, url) {
+      if (url == null) return;
+      ref.read(sharedUrlProvider.notifier).set(null);
+      _processSharedUrl(url);
+    });
+
     final tabs = _tabs;
     final activeFilter = ref.watch(activeFilterProvider);
 

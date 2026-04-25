@@ -6,6 +6,10 @@ abstract class TaskRepository {
   Future<List<Task>> getTasks([String filter = '']);
 
   Future<void> addTask(String args);
+
+  /// Adds a task and immediately annotates it; used for URL-share tasks.
+  Future<void> addTaskAnnotated(String args, String annotation);
+
   Future<void> modifyTask(String uuid, String args);
   Future<void> doneTask(String uuid);
   Future<void> deleteTask(String uuid);

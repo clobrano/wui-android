@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../data/taskwarrior_binary_runner.dart';
+import '../../domain/shared_task_data.dart';
 import '../../domain/task.dart';
 import '../../providers/autocomplete_provider.dart';
 import '../../providers/task_providers.dart';
@@ -26,15 +27,22 @@ String _fmtDate(DateTime dt) {
 class TaskFormScreen extends ConsumerStatefulWidget {
   final TaskFormMode mode;
   final Task? task;
+  final SharedTaskData? sharedData;
 
-  const TaskFormScreen({super.key, required this.mode, this.task});
+  const TaskFormScreen({
+    super.key,
+    required this.mode,
+    this.task,
+    this.sharedData,
+  });
 
   @override
   ConsumerState<TaskFormScreen> createState() => _TaskFormScreenState();
 }
 
 class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
-  _InputMode _inputMode = _InputMode.raw;
+  // Default to form mode when pre-filled from a share intent.
+  late _InputMode _inputMode;
 
   // Raw mode
   late final TextEditingController _rawController;
@@ -62,12 +70,26 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
   void initState() {
     super.initState();
     final t = widget.task;
+    final sd = widget.sharedData;
 
-    _rawController = TextEditingController(
-      text: t != null ? _taskToRaw(t) : '',
-    );
-    _descController = TextEditingController(text: t?.description ?? '');
-    _projectController = TextEditingController(text: t?.project ?? '');
+    _inputMode = sd != null ? _InputMode.form : _InputMode.raw;
+
+    final desc = sd?.description ?? t?.description ?? '';
+    final proj = sd?.project ?? t?.project ?? '';
+
+    // Pre-fill raw controller: "'[Xm] Title' project:readitlater.short"
+    if (sd != null && sd.description != null) {
+      final parts = ["'${sd.description}'"];
+      if (sd.project != null) parts.add('project:${sd.project}');
+      _rawController = TextEditingController(text: parts.join(' '));
+    } else {
+      _rawController = TextEditingController(
+        text: t != null ? _taskToRaw(t) : '',
+      );
+    }
+
+    _descController = TextEditingController(text: desc);
+    _projectController = TextEditingController(text: proj);
     _tagInputController = TextEditingController();
 
     _originalTags = List.from(t?.tags ?? []);
@@ -224,7 +246,12 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
     try {
       final mutations = ref.read(taskMutationsProvider);
       if (widget.mode == TaskFormMode.create) {
-        await mutations.add(args, '');
+        final annotation = widget.sharedData?.annotation;
+        if (annotation != null) {
+          await mutations.addAnnotated(args, annotation, '');
+        } else {
+          await mutations.add(args, '');
+        }
       } else {
         final uuid = widget.task!.uuid;
         await mutations.modify(uuid, args, '');
