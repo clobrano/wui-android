@@ -164,6 +164,11 @@ class _RawInputFieldState extends ConsumerState<RawInputField> {
 
   @override
   Widget build(BuildContext context) {
+    // Kick off provider loading and re-run text-change logic once data arrives,
+    // so suggestions work even if the user types before the providers finish.
+    ref.listen(projectsProvider, (prev, next) => _onTextChanged());
+    ref.listen(tagsProvider, (prev, next) => _onTextChanged());
+
     final showBar = _suggestions.isNotEmpty || _isDateField;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
