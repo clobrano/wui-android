@@ -49,6 +49,7 @@ dependencies:
   http: ^1.2.0
   google_sign_in: ^6.2.0
   window_manager: ^0.4.3
+  file_picker: ^8.0.7
 
 dev_dependencies:
   flutter_test:

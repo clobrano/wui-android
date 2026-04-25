@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -130,24 +131,28 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
             hint: 'Leave empty to use system `task`',
             controller: _binaryCtrl,
             onSaved: (v) => _save((s) => s.copyWith(binaryPath: v)),
+            pickMode: _PickMode.file,
           ),
           _PathTile(
             label: 'Data directory',
             hint: 'Leave empty — uses data.location from .taskrc',
             controller: _dataDirCtrl,
             onSaved: (v) => _save((s) => s.copyWith(dataDir: v)),
+            pickMode: _PickMode.directory,
           ),
           _PathTile(
             label: 'Taskrc path',
             hint: 'Leave empty to use ~/.taskrc',
             controller: _taskrcCtrl,
             onSaved: (v) => _save((s) => s.copyWith(taskrcPath: v)),
+            pickMode: _PickMode.file,
           ),
           _PathTile(
             label: 'Home directory',
             hint: 'Leave empty to inherit from environment',
             controller: _homeDirCtrl,
             onSaved: (v) => _save((s) => s.copyWith(homeDir: v)),
+            pickMode: _PickMode.directory,
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -292,18 +297,36 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
 
 // ── Path tile ─────────────────────────────────────────────────────────────────
 
+enum _PickMode { file, directory }
+
 class _PathTile extends StatelessWidget {
   final String label;
   final String hint;
   final TextEditingController controller;
   final ValueChanged<String> onSaved;
+  final _PickMode? pickMode;
 
   const _PathTile({
     required this.label,
     required this.hint,
     required this.controller,
     required this.onSaved,
+    this.pickMode,
   });
+
+  Future<void> _pick() async {
+    String? picked;
+    if (pickMode == _PickMode.directory) {
+      picked = await FilePicker.platform.getDirectoryPath();
+    } else {
+      final result = await FilePicker.platform.pickFiles(type: FileType.any);
+      picked = result?.files.single.path;
+    }
+    if (picked != null) {
+      controller.text = picked;
+      onSaved(picked);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -316,12 +339,31 @@ class _PathTile extends StatelessWidget {
           hintText: hint,
           border: const OutlineInputBorder(),
           isDense: true,
-          suffixIcon: IconButton(
-            icon: const Icon(Icons.clear, size: 18),
-            onPressed: () {
-              controller.clear();
-              onSaved('');
-            },
+          suffixIcon: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (pickMode != null)
+                IconButton(
+                  icon: Icon(
+                    pickMode == _PickMode.directory
+                        ? Icons.folder_outlined
+                        : Icons.file_open_outlined,
+                    size: 18,
+                  ),
+                  tooltip: pickMode == _PickMode.directory
+                      ? 'Pick directory'
+                      : 'Pick file',
+                  onPressed: _pick,
+                ),
+              IconButton(
+                icon: const Icon(Icons.clear, size: 18),
+                tooltip: 'Clear',
+                onPressed: () {
+                  controller.clear();
+                  onSaved('');
+                },
+              ),
+            ],
           ),
         ),
         onSubmitted: onSaved,
@@ -485,6 +527,7 @@ class _CalendarSection extends ConsumerWidget {
               hint: 'Path to your OAuth desktop credentials file',
               controller: credentialsPathCtrl,
               onSaved: (v) => onSave((s) => s.copyWith(credentialsPath: v)),
+              pickMode: _PickMode.file,
             ),
           _PathTile(
             label: 'Calendar name',
