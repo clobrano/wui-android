@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wui_android/app.dart';
 import 'package:wui_android/domain/app_settings.dart';
+import 'package:wui_android/domain/tab_definition.dart';
 import 'package:wui_android/domain/task.dart';
 import 'package:wui_android/data/task_repository.dart';
 import 'package:wui_android/providers/settings_provider.dart';
@@ -16,7 +17,7 @@ final _fakeSettings = AppSettings(
   dataDir: '/tmp/test_task',
   taskrcPath: '/tmp/test_task/.taskrc',
   homeDir: '/tmp',
-  customTabs: const [],
+  tabs: List.from(TabDefinition.defaults),
   columns: const ['id', 'description', 'project', 'priority', 'due'],
   relativeDates: true,
 );

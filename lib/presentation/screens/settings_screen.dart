@@ -594,118 +594,108 @@ class _TabsEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final customTabs = settings.customTabs;
+    final tabs = settings.tabs;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Built-in tabs (informational, non-editable)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-          child: Text(
-            'Built-in',
-            style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurfaceVariant),
-          ),
-        ),
-        ...TabDefinition.builtIns.map((t) => ListTile(
-              dense: true,
-              leading: const Icon(Icons.lock_outline, size: 16),
-              title: Text(t.name),
-              subtitle:
-                  t.filter.isNotEmpty ? Text(t.filter, maxLines: 1) : null,
-            )),
-        const Divider(indent: 16, endIndent: 16),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
           child: Row(
             children: [
-              Text(
-                'Custom',
-                style: TextStyle(
+              Expanded(
+                child: Text(
+                  'Drag to reorder. Next and Waiting are editable. '
+                  'Projects and Tags are fixed.',
+                  style: TextStyle(
                     fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ),
-              const Spacer(),
               TextButton.icon(
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('Add'),
-                onPressed: () => _editTab(context, null, customTabs),
+                onPressed: () => _addTab(context, tabs),
               ),
             ],
           ),
         ),
-        if (customTabs.isEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: Text(
-              'No custom tabs yet.',
-              style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 13),
-            ),
-          )
-        else
-          ReorderableListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: customTabs.length,
-            onReorder: (oldIndex, newIndex) {
-              final reordered = List<TabDefinition>.from(customTabs);
-              if (newIndex > oldIndex) newIndex--;
-              final item = reordered.removeAt(oldIndex);
-              reordered.insert(newIndex, item);
-              onSave((s) => s.copyWith(customTabs: reordered));
-            },
-            itemBuilder: (_, i) {
-              final tab = customTabs[i];
-              return ListTile(
-                key: ValueKey(tab.name + tab.filter),
-                dense: true,
-                leading: const Icon(Icons.drag_handle, size: 20),
-                title: Text(tab.name),
-                subtitle: tab.filter.isNotEmpty
-                    ? Text(tab.filter, maxLines: 1)
-                    : null,
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      onPressed: () => _editTab(context, i, customTabs),
+        ReorderableListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: tabs.length,
+          onReorder: (oldIndex, newIndex) {
+            final reordered = List<TabDefinition>.from(tabs);
+            if (newIndex > oldIndex) newIndex--;
+            reordered.insert(newIndex, reordered.removeAt(oldIndex));
+            onSave((s) => s.copyWith(tabs: reordered));
+          },
+          itemBuilder: (_, i) {
+            final tab = tabs[i];
+            return ListTile(
+              key: ValueKey('tab_$i'),
+              dense: true,
+              leading: const Icon(Icons.drag_handle, size: 20),
+              title: Text(tab.name),
+              subtitle: tab.filter.isNotEmpty
+                  ? Text(tab.filter, maxLines: 1)
+                  : null,
+              trailing: tab.isPositionOnly
+                  ? const Icon(Icons.lock_outline, size: 16)
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          onPressed: () => _editTab(context, i, tabs),
+                        ),
+                        if (tab.isDeletable)
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline, size: 18),
+                            onPressed: () {
+                              final updated = List<TabDefinition>.from(tabs)
+                                ..removeAt(i);
+                              onSave((s) => s.copyWith(tabs: updated));
+                            },
+                          ),
+                      ],
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline, size: 18),
-                      onPressed: () {
-                        final updated = List<TabDefinition>.from(customTabs)
-                          ..removeAt(i);
-                        onSave((s) => s.copyWith(customTabs: updated));
-                      },
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
+            );
+          },
+        ),
       ],
     );
   }
 
-  Future<void> _editTab(
-      BuildContext context, int? index, List<TabDefinition> current) async {
-    final existing = index != null ? current[index] : null;
+  Future<void> _addTab(BuildContext context, List<TabDefinition> current) async {
     final result = await showDialog<TabDefinition>(
       context: context,
-      builder: (_) => _TabDialog(tab: existing),
+      builder: (_) => const _TabDialog(tab: null),
     );
     if (result == null) return;
-    final updated = List<TabDefinition>.from(current);
-    if (index != null) {
-      updated[index] = result;
-    } else {
-      updated.add(result);
-    }
-    onSave((s) => s.copyWith(customTabs: updated));
+    onSave((s) => s.copyWith(tabs: [...current, result]));
+  }
+
+  Future<void> _editTab(
+      BuildContext context, int index, List<TabDefinition> current) async {
+    final result = await showDialog<TabDefinition>(
+      context: context,
+      builder: (_) => _TabDialog(tab: current[index]),
+    );
+    if (result == null) return;
+    final updated = List<TabDefinition>.from(current)
+      ..[index] = result.isDeletable
+          ? result
+          : TabDefinition(
+              name: result.name,
+              filter: result.filter,
+              sort: result.sort,
+              sortReverse: result.sortReverse,
+              isGrouping: current[index].isGrouping,
+              isPositionOnly: current[index].isPositionOnly,
+              isDeletable: current[index].isDeletable,
+            );
+    onSave((s) => s.copyWith(tabs: updated));
   }
 }
 

@@ -46,8 +46,7 @@ class _TaskListScaffoldState extends ConsumerState<_TaskListScaffold> {
   bool _searching = false;
   final _searchCtrl = TextEditingController();
 
-  List<TabDefinition> get _tabs =>
-      [...TabDefinition.builtIns, ...widget.settings.customTabs];
+  List<TabDefinition> get _tabs => widget.settings.tabs;
 
   @override
   void dispose() {

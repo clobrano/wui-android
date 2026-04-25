@@ -4,6 +4,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/binary_manager.dart';
 import '../domain/app_settings.dart';
+import '../domain/tab_definition.dart';
 
 const _settingsKey = 'app_settings_v1';
 const _filterHistoryKey = 'filter_history';
@@ -89,7 +90,7 @@ class SettingsRepository {
       dataDir: dataDir,
       taskrcPath: taskrcPath,
       homeDir: home,
-      customTabs: const [],
+      tabs: List.from(TabDefinition.defaults),
       columns: _defaultColumns,
       relativeDates: true,
     );

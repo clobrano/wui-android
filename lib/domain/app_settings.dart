@@ -8,7 +8,9 @@ class AppSettings {
   final String dataDir;
   final String taskrcPath;
   final String homeDir;
-  final List<TabDefinition> customTabs;
+  // All tabs in display order: built-ins (Next, Waiting, Projects, Tags) +
+  // any custom tabs the user has added.
+  final List<TabDefinition> tabs;
   final List<String> columns;
   final bool relativeDates;
   final String taskdServer;
@@ -27,7 +29,7 @@ class AppSettings {
     required this.dataDir,
     required this.taskrcPath,
     required this.homeDir,
-    required this.customTabs,
+    required this.tabs,
     required this.columns,
     required this.relativeDates,
     this.taskdServer = '',
@@ -44,7 +46,7 @@ class AppSettings {
     String? dataDir,
     String? taskrcPath,
     String? homeDir,
-    List<TabDefinition>? customTabs,
+    List<TabDefinition>? tabs,
     List<String>? columns,
     bool? relativeDates,
     String? taskdServer,
@@ -60,7 +62,7 @@ class AppSettings {
         dataDir: dataDir ?? this.dataDir,
         taskrcPath: taskrcPath ?? this.taskrcPath,
         homeDir: homeDir ?? this.homeDir,
-        customTabs: customTabs ?? this.customTabs,
+        tabs: tabs ?? this.tabs,
         columns: columns ?? this.columns,
         relativeDates: relativeDates ?? this.relativeDates,
         taskdServer: taskdServer ?? this.taskdServer,
@@ -77,7 +79,7 @@ class AppSettings {
         'dataDir': dataDir,
         'taskrcPath': taskrcPath,
         'homeDir': homeDir,
-        'customTabs': customTabs.map((t) => t.toJson()).toList(),
+        'tabs': tabs.map((t) => t.toJson()).toList(),
         'columns': columns,
         'relativeDates': relativeDates,
         'taskdServer': taskdServer,
@@ -89,25 +91,41 @@ class AppSettings {
         'calendarTaskFilter': calendarTaskFilter,
       };
 
-  factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
-        binaryPath: json['binaryPath'] as String,
-        dataDir: json['dataDir'] as String,
-        taskrcPath: json['taskrcPath'] as String,
-        homeDir: json['homeDir'] as String,
-        customTabs: (json['customTabs'] as List<dynamic>? ?? [])
-            .map((t) => TabDefinition.fromJson(t as Map<String, dynamic>))
-            .toList(),
-        columns: List<String>.from(
-            json['columns'] as List? ?? _defaultColumns),
-        relativeDates: json['relativeDates'] as bool? ?? true,
-        taskdServer: json['taskdServer'] as String? ?? '',
-        taskdCredentials: json['taskdCredentials'] as String? ?? '',
-        themeMode: json['themeMode'] as String? ?? 'system',
-        calendarEnabled: json['calendarEnabled'] as bool? ?? false,
-        credentialsPath: json['credentialsPath'] as String? ?? '',
-        calendarName: json['calendarName'] as String? ?? '',
-        calendarTaskFilter: json['calendarTaskFilter'] as String? ?? 'status:pending',
-      );
+  factory AppSettings.fromJson(Map<String, dynamic> json) {
+    // Migration: old format stored only custom tabs under 'customTabs'.
+    // New format stores all tabs (including built-ins) under 'tabs'.
+    final List<TabDefinition> tabs;
+    if (json.containsKey('tabs')) {
+      tabs = (json['tabs'] as List<dynamic>)
+          .map((t) => TabDefinition.fromJson(t as Map<String, dynamic>))
+          .toList();
+    } else if (json.containsKey('customTabs')) {
+      final custom = (json['customTabs'] as List<dynamic>)
+          .map((t) => TabDefinition.fromJson(t as Map<String, dynamic>))
+          .toList();
+      tabs = [...TabDefinition.defaults, ...custom];
+    } else {
+      tabs = List.from(TabDefinition.defaults);
+    }
+
+    return AppSettings(
+      binaryPath: json['binaryPath'] as String,
+      dataDir: json['dataDir'] as String,
+      taskrcPath: json['taskrcPath'] as String,
+      homeDir: json['homeDir'] as String,
+      tabs: tabs,
+      columns: List<String>.from(json['columns'] as List? ?? _defaultColumns),
+      relativeDates: json['relativeDates'] as bool? ?? true,
+      taskdServer: json['taskdServer'] as String? ?? '',
+      taskdCredentials: json['taskdCredentials'] as String? ?? '',
+      themeMode: json['themeMode'] as String? ?? 'system',
+      calendarEnabled: json['calendarEnabled'] as bool? ?? false,
+      credentialsPath: json['credentialsPath'] as String? ?? '',
+      calendarName: json['calendarName'] as String? ?? '',
+      calendarTaskFilter:
+          json['calendarTaskFilter'] as String? ?? 'status:pending',
+    );
+  }
 
   String toJsonString() => jsonEncode(toJson());
 
