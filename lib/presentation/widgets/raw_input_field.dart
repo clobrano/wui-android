@@ -44,11 +44,12 @@ class _RawInputFieldState extends ConsumerState<RawInputField> {
     }
     final seg = text.substring(0, cursor);
 
-    final projectM = RegExp(r'(?:^|\s)project:(\S*)$').firstMatch(seg);
+    final projectM = RegExp(r'(?:^|\s)(?:project|pro):(\S*)$').firstMatch(seg);
     final tagM = RegExp(r'(?:^|\s)\+(\S*)$').firstMatch(seg);
-    final priorityM = RegExp(r'(?:^|\s)priority:(\S*)$').firstMatch(seg);
+    final priorityM =
+        RegExp(r'(?:^|\s)(?:priority|pri):(\S*)$').firstMatch(seg);
     final dateM = RegExp(
-      r'(?:^|\s)(?:due|scheduled|wait|until):(\S*)$',
+      r'(?:^|\s)(?:due|scheduled|sch|wait|wai|until|unt):(\S*)$',
     ).firstMatch(seg);
 
     if (projectM != null) {
