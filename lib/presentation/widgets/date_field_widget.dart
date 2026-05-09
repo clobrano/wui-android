@@ -36,10 +36,11 @@ class DateFieldWidget extends StatelessWidget {
     if (pickedDate == null) return;
     if (!context.mounted) return;
 
-    // Pre-fill time picker with existing time if one was already set.
+    // Pre-fill time picker with existing time, or default to current time so
+    // that tapping OK without changing gives a sensible non-midnight value.
     final initialTime = _hasTime
         ? TimeOfDay.fromDateTime(value!.toLocal())
-        : const TimeOfDay(hour: 0, minute: 0);
+        : TimeOfDay.now();
 
     final pickedTime = await showTimePicker(
       context: context,

@@ -1,13 +1,19 @@
 import 'package:intl/intl.dart';
 
+int _calendarDayDiff(DateTime dt) {
+  final now = DateTime.now();
+  final local = dt.toLocal();
+  final todayDate = DateTime(now.year, now.month, now.day);
+  final targetDate = DateTime(local.year, local.month, local.day);
+  return targetDate.difference(todayDate).inDays;
+}
+
 /// Compact relative label for task list rows: "today", "tmrw", "3d", "2w ago"
 String formatRelativeShort(DateTime dt) {
-  final now = DateTime.now();
-  final diff = dt.toLocal().difference(now);
-  final absDays = diff.inDays.abs();
+  final days = _calendarDayDiff(dt);
+  final absDays = days.abs();
 
-  if (diff.isNegative) {
-    if (absDays == 0) return 'now';
+  if (days < 0) {
     if (absDays == 1) return '1d ago';
     if (absDays < 7) return '${absDays}d ago';
     if (absDays < 30) return '${(absDays / 7).floor()}w ago';
@@ -23,12 +29,10 @@ String formatRelativeShort(DateTime dt) {
 
 /// Long relative label for detail views: "3 days from now", "yesterday"
 String formatRelativeLong(DateTime dt) {
-  final now = DateTime.now();
-  final diff = dt.toLocal().difference(now);
-  final absDays = diff.inDays.abs();
+  final days = _calendarDayDiff(dt);
+  final absDays = days.abs();
 
-  if (diff.isNegative) {
-    if (absDays == 0) return 'just now';
+  if (days < 0) {
     if (absDays == 1) return 'yesterday';
     if (absDays < 7) return '$absDays days ago';
     if (absDays < 30) return '${(absDays / 7).floor()} weeks ago';
@@ -43,8 +47,12 @@ String formatRelativeLong(DateTime dt) {
 }
 
 /// Combined display for detail views: "Apr 25, 2026 · 3 days from now"
+/// Includes time when the datetime has a non-midnight local time.
 String formatDateWithRelative(DateTime dt) {
-  final absolute = DateFormat('MMM d, yyyy').format(dt.toLocal());
+  final local = dt.toLocal();
+  final hasTime = local.hour != 0 || local.minute != 0;
+  final fmt = hasTime ? DateFormat('MMM d, yyyy HH:mm') : DateFormat('MMM d, yyyy');
+  final absolute = fmt.format(local);
   final relative = formatRelativeLong(dt);
   return '$absolute · $relative';
 }
