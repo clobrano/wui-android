@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/binary_manager.dart';
@@ -100,7 +101,9 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
       _testResult = null;
     });
     try {
-      final result = await Process.run(bin, ['--version']);
+      final env = Map<String, String>.from(Platform.environment);
+      if (BinaryManager.libDir.isNotEmpty) env['LD_LIBRARY_PATH'] = BinaryManager.libDir;
+      final result = await Process.run(bin, ['--version'], environment: env);
       final out = (result.stdout as String).trim();
       final err = (result.stderr as String).trim();
       setState(() {
@@ -110,7 +113,8 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                 ? 'Error: $err'
                 : 'Exit code: ${result.exitCode}';
       });
-    } catch (e) {
+    } catch (e, st) {
+      debugPrint('[WUI] Taskwarrior test failed: $e\n$st');
       setState(() => _testResult = 'Failed: $e');
     } finally {
       setState(() => _testing = false);
@@ -475,6 +479,15 @@ class _CalendarSection extends ConsumerWidget {
     required this.onWorkingChanged,
   });
 
+  static String _googleSignInErrorMessage(Object e) {
+    if (e is PlatformException && e.code == '10') {
+      return 'Google Sign-In configuration error (code 10 — DEVELOPER_ERROR).\n'
+          'The SHA-1 fingerprint of this build is not registered in Google Cloud Console '
+          'for this OAuth client ID. Check Project Settings → SHA certificate fingerprints.';
+    }
+    return 'Sign-in failed: $e';
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isSignedIn = ref.watch(calendarAuthProvider);
@@ -488,12 +501,15 @@ class _CalendarSection extends ConsumerWidget {
             const SnackBar(content: Text('Signed in to Google')),
           );
         }
-      } catch (e) {
+      } catch (e, st) {
+        debugPrint('[WUI] Google Sign-In failed: $e\n$st');
         if (context.mounted) {
+          final message = _googleSignInErrorMessage(e);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Sign-in failed: $e'),
+              content: Text(message),
               backgroundColor: Theme.of(context).colorScheme.error,
+              duration: const Duration(seconds: 10),
             ),
           );
         }

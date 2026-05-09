@@ -11,7 +11,7 @@ const _calendarScope = 'https://www.googleapis.com/auth/calendar';
 const _authUri = 'https://accounts.google.com/o/oauth2/auth';
 const _tokenUri = 'https://oauth2.googleapis.com/token';
 
-// Android: native Google Sign-In (no credentials.json needed)
+// Android: native Google Sign-In (no credentials.json needed).
 final _googleSignIn = GoogleSignIn(scopes: [_calendarScope]);
 
 class GoogleAuthService {

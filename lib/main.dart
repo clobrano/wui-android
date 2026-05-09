@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
@@ -27,19 +28,26 @@ void main() async {
     await windowManager.setPreventClose(true);
   }
 
+  if (Platform.isAndroid) {
+    if (!await Permission.manageExternalStorage.isGranted) {
+      await Permission.manageExternalStorage.request();
+    }
+  }
+
   Object? startupError;
   try {
     await BinaryManager.initialize();
     await SettingsRepository().ensureDefaultTaskrc();
-  } catch (e) {
+  } catch (e, st) {
+    debugPrint('[WUI] Startup init failed: $e\n$st');
     startupError = e;
   }
 
   await NotificationService.instance.init();
   try {
     await GoogleAuthService.instance.loadStoredState();
-  } catch (_) {
-    // Non-fatal: app works without calendar auth.
+  } catch (e, st) {
+    debugPrint('[WUI] Calendar auth restore failed: $e\n$st');
   }
 
   runApp(ProviderScope(child: WuiApp(startupError: startupError)));
@@ -108,8 +116,8 @@ class _WuiAppState extends ConsumerState<WuiApp>
       if (url != null && url.isNotEmpty) {
         ref.read(sharedUrlProvider.notifier).set(url);
       }
-    } catch (_) {
-      // Non-fatal.
+    } catch (e, st) {
+      debugPrint('[WUI] getSharedUrl failed: $e\n$st');
     }
   }
 
@@ -122,8 +130,8 @@ class _WuiAppState extends ConsumerState<WuiApp>
           .read(calendarSyncProvider.notifier)
           .sync()
           .timeout(const Duration(seconds: 30));
-    } catch (_) {
-      // Best-effort: ignore errors during background sync.
+    } catch (e, st) {
+      debugPrint('[WUI] Background calendar sync failed: $e\n$st');
     }
   }
 
