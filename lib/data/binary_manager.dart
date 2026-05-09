@@ -80,26 +80,24 @@ class BinaryManager {
   // ── Android ────────────────────────────────────────────────────────────────
 
   static Future<void> _initializeAndroid() async {
+    // The task binary is packaged as libtask.so in jniLibs so Android extracts
+    // it to nativeLibraryDir, which has the SELinux type that permits execve.
+    const channel = MethodChannel('com.clobrano.wui_android/device_info');
+    final nativeLibDir =
+        await channel.invokeMethod<String>('getNativeLibDir') ?? '';
+    _binaryPath = '$nativeLibDir/libtask.so';
+
+    // Shared libs are extracted from assets to a writable dir for LD_LIBRARY_PATH.
     final supportDir = await getApplicationSupportDirectory();
-    final binDir = Directory('${supportDir.path}/bin');
     final libDirectory = Directory('${supportDir.path}/lib');
-
-    await binDir.create(recursive: true);
     await libDirectory.create(recursive: true);
-
-    _binaryPath = '${binDir.path}/task';
     _libDir = libDirectory.path;
 
     final prefs = await SharedPreferences.getInstance();
-    final installedVersion = prefs.getString(_versionKey);
-    final alreadyInstalled =
-        installedVersion == _bundledVersion && File(_binaryPath!).existsSync();
-
-    if (alreadyInstalled) return;
+    if (prefs.getString(_versionKey) == _bundledVersion) return;
 
     final abi = await _detectAbi();
-    await _extractAll(abi, binDir.path, libDirectory.path);
-    await Process.run('chmod', ['755', _binaryPath!]);
+    await _extractSharedLibs(abi, libDirectory.path);
     await prefs.setString(_versionKey, _bundledVersion);
   }
 
@@ -108,19 +106,13 @@ class BinaryManager {
       const channel = MethodChannel('com.clobrano.wui_android/device_info');
       final abi = await channel.invokeMethod<String>('getPrimaryAbi');
       if (abi != null && abi.startsWith('arm64')) return 'arm64-v8a';
-    } catch (_) {
-      // Fall through to arm64 default; the binary will surface a clearer error.
+    } catch (e, st) {
+      debugPrint('[WUI] ABI detection failed, defaulting to arm64-v8a: $e\n$st');
     }
     return 'arm64-v8a';
   }
 
-  static Future<void> _extractAll(
-    String abi,
-    String binPath,
-    String libPath,
-  ) async {
-    await _extractAsset('assets/binaries/$abi/task', '$binPath/task');
-
+  static Future<void> _extractSharedLibs(String abi, String libPath) async {
     for (final lib in _sharedLibs) {
       try {
         await _extractAsset('assets/binaries/$abi/$lib', '$libPath/$lib');
