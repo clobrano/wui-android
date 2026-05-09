@@ -37,8 +37,8 @@ class AppSettings {
     this.themeMode = 'system',
     this.calendarEnabled = false,
     this.credentialsPath = '',
-    this.calendarName = '',
-    this.calendarTaskFilter = 'status:pending',
+    this.calendarName = 'To-do',
+    this.calendarTaskFilter = 'modified.after:-8h',
   });
 
   AppSettings copyWith({
@@ -121,9 +121,9 @@ class AppSettings {
       themeMode: json['themeMode'] as String? ?? 'system',
       calendarEnabled: json['calendarEnabled'] as bool? ?? false,
       credentialsPath: json['credentialsPath'] as String? ?? '',
-      calendarName: json['calendarName'] as String? ?? '',
+      calendarName: json['calendarName'] as String? ?? 'To-do',
       calendarTaskFilter:
-          json['calendarTaskFilter'] as String? ?? 'status:pending',
+          json['calendarTaskFilter'] as String? ?? 'modified.after:-8h',
     );
   }
 

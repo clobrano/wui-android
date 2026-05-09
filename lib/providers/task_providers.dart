@@ -39,10 +39,20 @@ final activeFilterProvider =
 // ── Task list ─────────────────────────────────────────────────────────────────
 
 /// Combines a tab's base filter with any user-applied active filter.
+/// Always appends `-status:recurring` unless the result already contains
+/// `status:recurring` (so the user can still search for them explicitly).
 String combineFilters(String baseFilter, String? activeFilter) {
-  if (activeFilter == null || activeFilter.trim().isEmpty) return baseFilter;
-  if (baseFilter.trim().isEmpty) return activeFilter;
-  return '($baseFilter) $activeFilter';
+  String combined;
+  if (activeFilter == null || activeFilter.trim().isEmpty) {
+    combined = baseFilter;
+  } else if (baseFilter.trim().isEmpty) {
+    combined = activeFilter;
+  } else {
+    combined = '($baseFilter) $activeFilter';
+  }
+
+  if (combined.contains('status:recurring')) return combined;
+  return combined.isEmpty ? '-status:recurring' : '$combined -status:recurring';
 }
 
 /// FutureProvider.family keyed on the tab's base filter string.

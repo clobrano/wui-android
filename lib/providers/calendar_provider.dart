@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:googleapis/calendar/v3.dart';
 
@@ -35,8 +36,13 @@ class CalendarSyncNotifier
         return;
       }
 
-      final tasks = await ref
-          .read(rawTasksProvider(settings.calendarTaskFilter).future);
+      final rawFilter = settings.calendarTaskFilter;
+      final calFilter = rawFilter.contains('status:recurring')
+          ? rawFilter
+          : rawFilter.isEmpty
+              ? '-status:recurring'
+              : '$rawFilter -status:recurring';
+      final tasks = await ref.read(rawTasksProvider(calFilter).future);
 
       final result = await GoogleCalendarService.instance.syncTasks(
         calendarApi: CalendarApi(authClient),
@@ -47,6 +53,7 @@ class CalendarSyncNotifier
 
       state = AsyncData(result);
     } catch (e, st) {
+      debugPrint('[WUI] Calendar sync error: $e\n$st');
       state = AsyncError(e, st);
     }
   }
