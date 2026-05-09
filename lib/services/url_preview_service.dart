@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class UrlPreview {
@@ -23,7 +24,8 @@ class UrlPreviewService {
       final isYoutube = uri.host.contains('youtube.com') ||
           uri.host.contains('youtu.be');
       return isYoutube ? _fetchYoutube(url) : _fetchArticle(url);
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('[WUI] URL preview fetch failed for $url: $e\n$st');
       return null;
     }
   }

@@ -85,7 +85,8 @@ class _TaskListScaffoldState extends ConsumerState<_TaskListScaffold> {
         context: context,
         builder: (_) => _ExportDialog(json: json),
       );
-    } catch (e) {
+    } catch (e, st) {
+      debugPrint('[WUI] Export failed: $e\n$st');
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -112,7 +113,8 @@ class _TaskListScaffoldState extends ConsumerState<_TaskListScaffold> {
           content: Text(output.isNotEmpty ? output : 'Sync complete.'),
           duration: const Duration(seconds: 5),
         ));
-    } catch (e) {
+    } catch (e, st) {
+      debugPrint('[WUI] TaskWarrior sync failed: $e\n$st');
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -165,7 +167,8 @@ class _TaskListScaffoldState extends ConsumerState<_TaskListScaffold> {
           content: Text(result != null ? 'Calendar synced. $result' : 'Calendar sync complete.'),
           duration: const Duration(seconds: 5),
         ));
-    } catch (e) {
+    } catch (e, st) {
+      debugPrint('[WUI] Calendar sync failed: $e\n$st');
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()

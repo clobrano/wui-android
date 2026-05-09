@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -27,8 +28,8 @@ class NotificationService {
       try {
         final tzInfo = await FlutterTimezone.getLocalTimezone();
         tz.setLocalLocation(tz.getLocation(tzInfo.identifier));
-      } catch (_) {
-        // Timezone detection unsupported on this platform; fall back to UTC.
+      } catch (e, st) {
+        debugPrint('[WUI] Timezone detection failed, using UTC: $e\n$st');
       }
 
       const androidSettings =
@@ -43,8 +44,8 @@ class NotificationService {
           ?.requestNotificationsPermission();
 
       _initialized = true;
-    } catch (_) {
-      // Notifications unavailable on this platform (e.g. Linux desktop).
+    } catch (e, st) {
+      debugPrint('[WUI] Notifications init failed: $e\n$st');
     }
   }
 

@@ -18,8 +18,8 @@ class SettingsRepository {
     if (json != null) {
       try {
         return AppSettings.fromJsonString(json);
-      } catch (_) {
-        // Corrupted settings — fall through to defaults.
+      } catch (e, st) {
+        debugPrint('[WUI] Settings load failed, using defaults: $e\n$st');
       }
     }
     return _buildDefaults();
