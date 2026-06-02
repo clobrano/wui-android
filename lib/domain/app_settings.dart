@@ -15,6 +15,9 @@ class AppSettings {
   final bool relativeDates;
   final String taskdServer;
   final String taskdCredentials;
+  /// Base URL of a running wui server, e.g. http://192.168.1.10:7007/api/v1.
+  /// When non-empty, RemoteTaskRepository is used instead of the local binary.
+  final String remoteServerUrl;
   /// One of 'system', 'light', 'dark'
   final String themeMode;
 
@@ -34,6 +37,7 @@ class AppSettings {
     required this.relativeDates,
     this.taskdServer = '',
     this.taskdCredentials = '',
+    this.remoteServerUrl = '',
     this.themeMode = 'system',
     this.calendarEnabled = false,
     this.credentialsPath = '',
@@ -51,6 +55,7 @@ class AppSettings {
     bool? relativeDates,
     String? taskdServer,
     String? taskdCredentials,
+    String? remoteServerUrl,
     String? themeMode,
     bool? calendarEnabled,
     String? credentialsPath,
@@ -67,6 +72,7 @@ class AppSettings {
         relativeDates: relativeDates ?? this.relativeDates,
         taskdServer: taskdServer ?? this.taskdServer,
         taskdCredentials: taskdCredentials ?? this.taskdCredentials,
+        remoteServerUrl: remoteServerUrl ?? this.remoteServerUrl,
         themeMode: themeMode ?? this.themeMode,
         calendarEnabled: calendarEnabled ?? this.calendarEnabled,
         credentialsPath: credentialsPath ?? this.credentialsPath,
@@ -84,6 +90,7 @@ class AppSettings {
         'relativeDates': relativeDates,
         'taskdServer': taskdServer,
         'taskdCredentials': taskdCredentials,
+        'remoteServerUrl': remoteServerUrl,
         'themeMode': themeMode,
         'calendarEnabled': calendarEnabled,
         'credentialsPath': credentialsPath,
@@ -118,6 +125,7 @@ class AppSettings {
       relativeDates: json['relativeDates'] as bool? ?? true,
       taskdServer: json['taskdServer'] as String? ?? '',
       taskdCredentials: json['taskdCredentials'] as String? ?? '',
+      remoteServerUrl: json['remoteServerUrl'] as String? ?? '',
       themeMode: json['themeMode'] as String? ?? 'system',
       calendarEnabled: json['calendarEnabled'] as bool? ?? false,
       credentialsPath: json['credentialsPath'] as String? ?? '',

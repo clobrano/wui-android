@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter/services.dart';
@@ -23,12 +24,12 @@ void main() async {
 
   FlutterError.onError = (details) => FlutterError.presentError(details);
 
-  if (Platform.isLinux) {
+  if (!kIsWeb && Platform.isLinux) {
     await windowManager.ensureInitialized();
     await windowManager.setPreventClose(true);
   }
 
-  if (Platform.isAndroid) {
+  if (!kIsWeb && Platform.isAndroid) {
     if (!await Permission.manageExternalStorage.isGranted) {
       await Permission.manageExternalStorage.request();
     }
@@ -44,10 +45,12 @@ void main() async {
   }
 
   await NotificationService.instance.init();
-  try {
-    await GoogleAuthService.instance.loadStoredState();
-  } catch (e, st) {
-    debugPrint('[WUI] Calendar auth restore failed: $e\n$st');
+  if (!kIsWeb) {
+    try {
+      await GoogleAuthService.instance.loadStoredState();
+    } catch (e, st) {
+      debugPrint('[WUI] Calendar auth restore failed: $e\n$st');
+    }
   }
 
   runApp(ProviderScope(child: WuiApp(startupError: startupError)));
@@ -67,14 +70,14 @@ class _WuiAppState extends ConsumerState<WuiApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (Platform.isLinux) windowManager.addListener(this);
+    if (!kIsWeb && Platform.isLinux) windowManager.addListener(this);
     // Pick up any URL shared before the Flutter engine was fully ready.
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkSharedUrl());
   }
 
   @override
   void dispose() {
-    if (Platform.isLinux) windowManager.removeListener(this);
+    if (!kIsWeb && Platform.isLinux) windowManager.removeListener(this);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -99,10 +102,10 @@ class _WuiAppState extends ConsumerState<WuiApp>
   // URL that was shared while the app was already running.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (Platform.isAndroid && state == AppLifecycleState.resumed) {
+    if (!kIsWeb && Platform.isAndroid && state == AppLifecycleState.resumed) {
       _checkSharedUrl();
     }
-    if (!Platform.isLinux && state == AppLifecycleState.paused) {
+    if (!kIsWeb && !Platform.isLinux && state == AppLifecycleState.paused) {
       _syncCalendarIfEnabled();
     }
   }
@@ -110,6 +113,20 @@ class _WuiAppState extends ConsumerState<WuiApp>
   static const _sharingChannel = MethodChannel('wui/sharing');
 
   Future<void> _checkSharedUrl() async {
+    if (kIsWeb) {
+      final params = Uri.base.queryParameters;
+      // share_target maps url→share, text→share_text; extract first http URL found.
+      String? url = params['share'];
+      if (url == null || url.isEmpty) {
+        final text = params['share_text'] ?? '';
+        final match = RegExp(r'https?://\S+').firstMatch(text);
+        url = match?.group(0);
+      }
+      if (url != null && url.isNotEmpty) {
+        ref.read(sharedUrlProvider.notifier).set(url);
+      }
+      return;
+    }
     if (!Platform.isAndroid) return;
     try {
       final url = await _sharingChannel.invokeMethod<String>('getSharedUrl');

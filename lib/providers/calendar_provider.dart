@@ -28,6 +28,10 @@ class CalendarSyncNotifier
     state = const AsyncValue.loading();
     try {
       final settings = ref.read(settingsProvider).requireValue;
+      if (settings.remoteServerUrl.isNotEmpty) {
+        state = const AsyncData(null);
+        return;
+      }
       final authClient =
           await GoogleAuthService.instance.getAuthClient(settings.credentialsPath);
       if (authClient == null) {
@@ -37,11 +41,11 @@ class CalendarSyncNotifier
       }
 
       final rawFilter = settings.calendarTaskFilter;
-      final calFilter = rawFilter.contains('status:recurring')
+      final calFilter = (rawFilter.contains('status:recurring') || rawFilter.contains('status.not:recurring'))
           ? rawFilter
           : rawFilter.isEmpty
-              ? '-status:recurring'
-              : '$rawFilter -status:recurring';
+              ? 'status.not:recurring'
+              : '$rawFilter status.not:recurring';
       final tasks = await ref.read(rawTasksProvider(calFilter).future);
 
       final result = await GoogleCalendarService.instance.syncTasks(

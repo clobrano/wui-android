@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -21,12 +22,16 @@ class GoogleAuthService {
   // Linux only: cached OAuth2 token data loaded from disk.
   _TokenData? _cached;
 
-  bool get isSignedIn => Platform.isAndroid
-      ? _googleSignIn.currentUser != null
-      : _cached != null;
+  bool get isSignedIn {
+    if (kIsWeb) return false;
+    return Platform.isAndroid
+        ? _googleSignIn.currentUser != null
+        : _cached != null;
+  }
 
   // Call once at startup to restore a previous session.
   Future<void> loadStoredState() async {
+    if (kIsWeb) return;
     if (Platform.isAndroid) {
       await _googleSignIn.signInSilently();
     } else {
@@ -36,6 +41,7 @@ class GoogleAuthService {
 
   // Returns an authenticated http.Client, or null if not signed in.
   Future<http.Client?> getAuthClient(String credentialsPath) async {
+    if (kIsWeb) return null;
     if (Platform.isAndroid) {
       return _androidAuthClient();
     } else {
@@ -45,6 +51,7 @@ class GoogleAuthService {
 
   // Opens the sign-in flow appropriate for the current platform.
   Future<void> signIn(String credentialsPath) async {
+    if (kIsWeb) return;
     if (Platform.isAndroid) {
       await _googleSignIn.signIn();
     } else {
@@ -53,6 +60,7 @@ class GoogleAuthService {
   }
 
   Future<void> signOut() async {
+    if (kIsWeb) return;
     if (Platform.isAndroid) {
       await _googleSignIn.signOut();
     } else {

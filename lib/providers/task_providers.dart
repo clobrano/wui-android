@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/binary_manager.dart';
+import '../data/remote_task_repository.dart';
 import '../data/task_repository.dart';
 import '../data/taskwarrior_repository.dart';
 import '../data/taskwarrior_binary_runner.dart';
@@ -10,6 +12,11 @@ import 'settings_provider.dart';
 
 final taskRepositoryProvider = Provider<TaskRepository>((ref) {
   final settings = ref.watch(settingsProvider).requireValue;
+  if (settings.remoteServerUrl.isNotEmpty) {
+    debugPrint('[WUI] Using RemoteTaskRepository: ${settings.remoteServerUrl}');
+    return RemoteTaskRepository(baseUrl: settings.remoteServerUrl);
+  }
+  debugPrint('[WUI] Using TaskwarriorRepository (local binary)');
   return TaskwarriorRepository(
     runner: TaskwarriorBinaryRunner(
       binaryPath: settings.binaryPath.isNotEmpty
@@ -39,8 +46,8 @@ final activeFilterProvider =
 // ── Task list ─────────────────────────────────────────────────────────────────
 
 /// Combines a tab's base filter with any user-applied active filter.
-/// Always appends `-status:recurring` unless the result already contains
-/// `status:recurring` (so the user can still search for them explicitly).
+/// Always appends `status.not:recurring` unless the combined filter already
+/// references recurring status (so the user can still search for them).
 String combineFilters(String baseFilter, String? activeFilter) {
   String combined;
   if (activeFilter == null || activeFilter.trim().isEmpty) {
@@ -51,8 +58,12 @@ String combineFilters(String baseFilter, String? activeFilter) {
     combined = '($baseFilter) $activeFilter';
   }
 
-  if (combined.contains('status:recurring')) return combined;
-  return combined.isEmpty ? '-status:recurring' : '$combined -status:recurring';
+  // -status:recurring silently drops all results in Taskwarrior 3.4.1;
+  // status.not:recurring is the portable equivalent.
+  if (combined.contains('status:recurring') || combined.contains('status.not:recurring')) {
+    return combined;
+  }
+  return combined.isEmpty ? 'status.not:recurring' : '$combined status.not:recurring';
 }
 
 /// FutureProvider.family keyed on the tab's base filter string.

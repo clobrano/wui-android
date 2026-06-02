@@ -36,7 +36,9 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "getPrimaryAbi" -> result.success(Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a")
-                "getNativeLibDir" -> result.success(applicationInfo.nativeLibraryDir)
+                "getNativeLibDir" -> result.success(
+                    java.io.File(applicationInfo.nativeLibraryDir).canonicalPath
+                )
                 else -> result.notImplemented()
             }
         }

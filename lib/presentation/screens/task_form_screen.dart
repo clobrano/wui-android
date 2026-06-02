@@ -72,16 +72,38 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
     final t = widget.task;
     final sd = widget.sharedData;
 
-    _inputMode = sd != null ? _InputMode.form : _InputMode.raw;
+    if (sd?.previewFailed == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Could not fetch link data automatically — please fill in the details.'),
+          duration: Duration(seconds: 5),
+        ));
+      });
+    }
+
+    // Use form mode only when we have a title but no URL UDA to embed.
+    _inputMode = (sd != null && sd.url == null) ? _InputMode.form : _InputMode.raw;
 
     final desc = sd?.description ?? t?.description ?? '';
     final proj = sd?.project ?? t?.project ?? '';
 
-    // Pre-fill raw controller: "'[Xm] Title' project:readitlater.short"
-    if (sd != null && sd.description != null) {
-      final parts = ["'${sd.description}'"];
+    // Pre-fill raw controller: "'[Xm] Title' project:readitlater.short url:https://..."
+    if (sd != null) {
+      final parts = <String>[];
+      if (sd.description != null) parts.add("'${sd.description}'");
       if (sd.project != null) parts.add('project:${sd.project}');
-      _rawController = TextEditingController(text: parts.join(' '));
+      if (sd.url != null) parts.add('url:${sd.url}');
+      final rawText = parts.join(' ');
+      // When description is missing, put cursor at start so the user types
+      // their title before the pre-filled URL:... attribute.
+      _rawController = sd.description != null
+          ? TextEditingController(text: rawText)
+          : TextEditingController.fromValue(TextEditingValue(
+              text: rawText,
+              selection: const TextSelection.collapsed(offset: 0),
+            ));
     } else {
       _rawController = TextEditingController(
         text: t != null ? _taskToRaw(t) : '',

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -49,6 +50,7 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
   late final TextEditingController _dataDirCtrl;
   late final TextEditingController _taskrcCtrl;
   late final TextEditingController _homeDirCtrl;
+  late final TextEditingController _remoteServerCtrl;
   late final TextEditingController _taskdServerCtrl;
   late final TextEditingController _taskdCredCtrl;
   late final TextEditingController _credentialsPathCtrl;
@@ -67,6 +69,7 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
     _dataDirCtrl = TextEditingController(text: s.dataDir);
     _taskrcCtrl = TextEditingController(text: s.taskrcPath);
     _homeDirCtrl = TextEditingController(text: s.homeDir);
+    _remoteServerCtrl = TextEditingController(text: s.remoteServerUrl);
     _taskdServerCtrl = TextEditingController(text: s.taskdServer);
     _taskdCredCtrl = TextEditingController(text: s.taskdCredentials);
     _credentialsPathCtrl = TextEditingController(text: s.credentialsPath);
@@ -81,6 +84,7 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
     _dataDirCtrl.dispose();
     _taskrcCtrl.dispose();
     _homeDirCtrl.dispose();
+    _remoteServerCtrl.dispose();
     _taskdServerCtrl.dispose();
     _taskdCredCtrl.dispose();
     _credentialsPathCtrl.dispose();
@@ -93,6 +97,7 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
       ref.read(settingsProvider.notifier).apply(updater);
 
   Future<void> _testBinary() async {
+    if (kIsWeb) return;
     final path = _binaryCtrl.text.trim();
     final bin = path.isNotEmpty ? path : BinaryManager.binaryPath;
 
@@ -237,6 +242,24 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
             subtitle: Text(settings.columns.join(', ')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _showColumnsDialog(context, settings),
+          ),
+          const Divider(),
+          _SectionHeader('Remote server (wui)'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Text(
+              'Connect to a wui server instead of the local task binary. '
+              'Leave empty to use the local binary.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ),
+          _PathTile(
+            label: 'Server URL',
+            hint: 'http://192.168.1.10:7007/api/v1',
+            controller: _remoteServerCtrl,
+            onSaved: (v) => _save((s) => s.copyWith(remoteServerUrl: v)),
           ),
           const Divider(),
           _SectionHeader('Sync server'),
@@ -537,7 +560,7 @@ class _CalendarSection extends ConsumerWidget {
               onSave((s) => s.copyWith(calendarEnabled: v)),
         ),
         if (settings.calendarEnabled) ...[
-          if (Platform.isLinux)
+          if (!kIsWeb && Platform.isLinux)
             _PathTile(
               label: 'credentials.json path',
               hint: 'Path to your OAuth desktop credentials file',

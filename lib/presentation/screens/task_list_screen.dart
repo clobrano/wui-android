@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -152,8 +153,56 @@ class _TaskListScaffoldState extends ConsumerState<_TaskListScaffold> {
         extra: SharedTaskData(
           description: preview?.title,
           project: preview?.project,
+          url: url,
           annotation: 'LINK: $url',
+          previewFailed: preview == null,
         ));
+  }
+
+  Future<void> _pasteUrl() async {
+    String? url;
+    try {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      final text = data?.text ?? '';
+      final match = RegExp(r'https?://\S+').firstMatch(text);
+      url = match?.group(0);
+    } catch (e, st) {
+      debugPrint('[WUI] Clipboard read failed: $e\n$st');
+    }
+
+    if (url == null) {
+      // Fallback: ask the user to paste manually.
+      if (!mounted) return;
+      final ctrl = TextEditingController();
+      final result = await showDialog<String>(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text('Paste URL'),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            decoration: const InputDecoration(hintText: 'https://…'),
+            keyboardType: TextInputType.url,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, ctrl.text.trim()),
+              child: const Text('Add'),
+            ),
+          ],
+        ),
+      );
+      ctrl.dispose();
+      url = result;
+    }
+
+    if (url != null && url.isNotEmpty) {
+      ref.read(sharedUrlProvider.notifier).set(url);
+    }
   }
 
   Future<void> _syncCalendar() async {
@@ -186,7 +235,9 @@ class _TaskListScaffoldState extends ConsumerState<_TaskListScaffold> {
     ref.listen<String?>(sharedUrlProvider, (prev, url) {
       if (url == null) return;
       ref.read(sharedUrlProvider.notifier).set(null);
-      _processSharedUrl(url);
+      _processSharedUrl(url).catchError((e, st) {
+        debugPrint('[WUI] processSharedUrl failed: $e\n$st');
+      });
     });
 
     final tabs = _tabs;
@@ -250,6 +301,12 @@ class _TaskListScaffoldState extends ConsumerState<_TaskListScaffold> {
                       icon: const Icon(Icons.sync),
                       tooltip: 'Sync',
                       onPressed: _sync,
+                    ),
+                  if (kIsWeb)
+                    IconButton(
+                      icon: const Icon(Icons.content_paste_outlined),
+                      tooltip: 'Paste URL',
+                      onPressed: _pasteUrl,
                     ),
                   IconButton(
                     icon: Badge(

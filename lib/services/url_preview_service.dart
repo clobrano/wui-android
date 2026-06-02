@@ -23,7 +23,7 @@ class UrlPreviewService {
       final uri = Uri.parse(url);
       final isYoutube = uri.host.contains('youtube.com') ||
           uri.host.contains('youtu.be');
-      return isYoutube ? _fetchYoutube(url) : _fetchArticle(url);
+      return await (isYoutube ? _fetchYoutube(url) : _fetchArticle(url));
     } catch (e, st) {
       debugPrint('[WUI] URL preview fetch failed for $url: $e\n$st');
       return null;
