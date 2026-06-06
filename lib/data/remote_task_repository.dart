@@ -199,6 +199,14 @@ class RemoteTaskRepository implements TaskRepository {
   }
 
   @override
-  Future<String> sync({String server = '', String credentials = ''}) async =>
-      'Sync is managed by the wui server.';
+  Future<String> sync({String server = '', String credentials = ''}) async {
+    final uri = Uri.parse('$baseUrl/sync');
+    final resp = await _post(uri);
+    _check(resp, uri);
+    try {
+      return (jsonDecode(resp.body) as Map<String, dynamic>)['output'] as String? ?? 'Sync complete.';
+    } catch (_) {
+      return resp.body.isNotEmpty ? resp.body : 'Sync complete.';
+    }
+  }
 }
